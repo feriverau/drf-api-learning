@@ -1,20 +1,21 @@
 from django.db.models import Max
 from django.shortcuts import get_object_or_404
-from api.serializers import (
-    ProductSerializer,
-    OrderSerializer,
-    OrderItemSerializer,
-    ProductInfoSerializer,
-)
-from api.models import Product, Order, OrderItem
-from rest_framework.response import Response
-from rest_framework.decorators import api_view
-from rest_framework import generics, filters, viewsets
-from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
-from rest_framework.views import APIView
-from api.filters import ProductFilter, InStockFilterBackend
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.pagination import PageNumberPagination, LimitOffsetPagination
+from rest_framework import filters, generics, viewsets
+from rest_framework.decorators import api_view, action
+from rest_framework.pagination import LimitOffsetPagination, PageNumberPagination
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api.filters import InStockFilterBackend, OrderFilter, ProductFilter
+from api.models import Order, OrderItem, Product
+from api.serializers import (
+    OrderItemSerializer,
+    OrderSerializer,
+    ProductInfoSerializer,
+    ProductSerializer,
+)
 
 
 class ProductListCreateAPIView(generics.ListCreateAPIView):
@@ -50,7 +51,7 @@ class ProductDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         self.permission_classes = [AllowAny]
         if self.request.method in ["PUT", "PATCH", "DELETE"]:
-            self.permission_classes = [IsAdminUser]
+            self.permission_classes = [IsAuthenticated]
         return super().get_permissions()
 
 
@@ -59,6 +60,18 @@ class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
     permission_classes = [AllowAny]
     pagination_class = None
+    filterset_class = OrderFilter
+    filter_backends = [DjangoFilterBackend]
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="user-orders",
+    )
+    def user_orders(self, request):
+        orders = self.get_queryset().filter(user=request.user)
+        serializer = self.get_serializer(orders, many=True)
+        return Response(serializer.data)
 
 
 # class OrderListAPIView(generics.ListAPIView):
