@@ -7,15 +7,19 @@ from rest_framework.pagination import LimitOffsetPagination, PageNumberPaginatio
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
+from django.views.decorators.vary import vary_on_headers
 
 from api.filters import InStockFilterBackend, OrderFilter, ProductFilter
-from api.models import Order, OrderItem, Product
+from api.models import Order, OrderItem, Product, User
 from api.serializers import (
     OrderItemSerializer,
     OrderSerializer,
     ProductInfoSerializer,
     ProductSerializer,
     OrderCreateSerializer,
+    UserSerializer,
 )
 
 
@@ -31,11 +35,17 @@ class ProductListCreateAPIView(generics.ListCreateAPIView):
     ]
     search_fields = ["=name", "description"]  # noqa: RUF012
     ordering_fields = ["name", "price", "stock"]  # noqa: RUF012
-    pagination_class = LimitOffsetPagination
-    # pagination_class.page_size = 2
-    # pagination_class.page_query_param = "pagenum"
-    # pagination_class.page_size_query_param = "size"
-    # pagination_class.max_page_size = 4
+    pagination_class = None
+
+    @method_decorator(cache_page(60 * 15, key_prefix="product_list"))
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    def get_queryset(self):
+        import time
+
+        time.sleep(2)
+        return super().get_queryset()
 
     def get_permissions(self):
         self.permission_classes = [AllowAny]
@@ -63,6 +73,11 @@ class OrderViewSet(viewsets.ModelViewSet):
     pagination_class = None
     filterset_class = OrderFilter
     filter_backends = [DjangoFilterBackend]
+
+    @method_decorator(cache_page(60 * 15, key_prefix="order_list"))
+    @method_decorator(vary_on_headers("Authorization"))
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -105,3 +120,9 @@ class ProductInfoAPIView(APIView):
             }
         )
         return Response(serializer.data)
+
+
+class UserListView(generics.ListAPIView):
+    queryset = User.objects.all()
+    serializer_class = UserSerializer
+    pagination_class = None
