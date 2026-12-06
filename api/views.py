@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.views.decorators.vary import vary_on_headers
+from rest_framework.throttling import ScopedRateThrottle
 
 from api.filters import InStockFilterBackend, OrderFilter, ProductFilter
 from api.models import Order, OrderItem, Product, User
@@ -24,6 +25,8 @@ from api.serializers import (
 
 
 class ProductListCreateAPIView(generics.ListCreateAPIView):
+    throttle_scope = "products"
+    throttle_classes = [ScopedRateThrottle]
     queryset = Product.objects.order_by("pk")
     serializer_class = ProductSerializer
     filterset_class = ProductFilter
@@ -67,6 +70,7 @@ class ProductDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class OrderViewSet(viewsets.ModelViewSet):
+    throttle_scope = "orders"
     queryset = Order.objects.prefetch_related("items__product")
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
